@@ -2,7 +2,9 @@
 
 A production-grade multi-agent system where six specialized AI agents collaborate — planning, researching, coding, reviewing, testing, and documenting — to turn a single natural-language request into a complete, tested, documented software artifact.
 
-> ⚠️ **Live demo:** Coming soon
+![Web UI after a finished run](docs/media/completed.png)
+
+> **Try it in one minute, no API key needed:** run it locally in offline demo mode (see [Quick start](#-quick-start-offline-no-api-key)). The screenshots use that offline model; set a Groq key to get real code.
 
 ---
 
@@ -61,7 +63,8 @@ graph TD
     J --> K[Documentation Agent]
     K --> L[Update Task Row]
     L --> C
-    A -->|GET /tasks/id| B
+    E -.->|status + output after every agent| C
+    A -->|GET /tasks/id - polled by the web UI| B
     F & G & H & I & J & K -.->|Groq LLM API| M[[Groq / Llama 3.3 70B]]
 ```
 
@@ -72,11 +75,12 @@ graph TD
 | Layer | Technology |
 |---|---|
 | **API Framework** | FastAPI (async) |
+| **Web UI** | Single HTML page with vanilla JS, served at `/` |
 | **Agent Orchestration** | LangGraph |
-| **LLM Provider** | Groq (Llama 3.3 70B) |
-| **Database** | PostgreSQL (Supabase-hosted) |
+| **LLM Provider** | Groq (Llama 3.3 70B), or an offline fake model for demos and tests |
+| **Database** | PostgreSQL (Supabase-hosted) in production, SQLite locally and in tests |
 | **ORM / Migrations** | SQLAlchemy (async) + Alembic |
-| **Testing** | pytest, pytest-asyncio, httpx (mocked DB/LLM calls) |
+| **Testing** | pytest, pytest-asyncio, httpx (unit tests + end-to-end tests on SQLite) |
 | **Containerization** | Docker + Docker Compose |
 | **CI/CD** | GitHub Actions |
 | **Deployment** | Render |
@@ -92,7 +96,7 @@ ai-software-engineer/
 ├── app/
 │   ├── agents/          # One file per AI agent (planner, research, coding, etc.)
 │   ├── api/routes/       # FastAPI route handlers
-│   ├── core/             # Config + logging setup
+│   ├── core/             # Config, logging, shared LLM client (llm.py)
 │   ├── database/         # SQLAlchemy engine/session setup
 │   ├── graph/            # LangGraph state, nodes, and workflow definition
 │   ├── migrations/       # Alembic migration scripts
@@ -100,9 +104,12 @@ ai-software-engineer/
 │   ├── prompts/          # System prompts, one per agent
 │   ├── schemas/          # Pydantic request/response schemas
 │   ├── services/         # Business logic layer (task_service.py)
+│   ├── static/           # Web UI (index.html)
 │   └── main.py           # FastAPI app entrypoint
 │
-├── tests/                # Pytest suite (mocked DB + LLM)
+├── docs/media/           # Screenshots
+├── scripts/              # run_pipeline.py: run the agents from the command line
+├── tests/                # Pytest suite (unit + end-to-end)
 ├── .github/workflows/    # CI pipeline
 ├── Dockerfile
 ├── docker-compose.yml
@@ -112,12 +119,32 @@ ai-software-engineer/
 
 ---
 
+## ⚡ Quick start (offline, no API key)
+
+```bash
+git clone https://github.com/Ga-lib/ai-software-engineer.git
+cd ai-software-engineer
+python -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+export LLM_PROVIDER=fake          # Windows: $env:LLM_PROVIDER="fake"
+alembic upgrade head              # creates a local SQLite database (ai_engineer.db)
+uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000`, type a request and watch the six agents run one by one.
+The fake model returns clearly labelled placeholder output, so this shows the whole system working but does not write real code.
+For real results, follow the setup below.
+
+---
+
 ## 🚀 Getting Started Locally
 
 ### Prerequisites
 - Python 3.12+
 - A free [Groq API key](https://console.groq.com)
-- A free [Supabase](https://supabase.com) project (PostgreSQL)
+- Optional: a free [Supabase](https://supabase.com) project (PostgreSQL). Without one, the app uses a local SQLite file.
 
 ### Installation
 
@@ -138,7 +165,16 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Fill in `.env` with your real Groq API key and Supabase connection string (see `.env.example` for the required format).
+Fill in `.env` with your Groq API key. Add your Supabase connection string to `DATABASE_URL`, or leave the SQLite default.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LLM_PROVIDER` | `groq` | `groq` for real calls, `fake` for the offline demo model |
+| `GROQ_API_KEY` | – | Needed when `LLM_PROVIDER=groq` |
+| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Any Groq chat model |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./ai_engineer.db` | Any SQLAlchemy async URL, e.g. `postgresql+asyncpg://...` |
+| `FAKE_LLM_DELAY` | `0.8` | Seconds per agent in fake mode, so the UI shows progress |
+| `DEBUG` | `False` | Logs SQL and debug messages |
 
 ### Run database migrations
 
@@ -152,7 +188,15 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Visit `http://127.0.0.1:8000/docs` for interactive API documentation.
+Open `http://127.0.0.1:8000` for the web UI, or `http://127.0.0.1:8000/docs` for interactive API documentation.
+
+### Run the agents from the command line
+
+No server or database needed:
+
+```bash
+python scripts/run_pipeline.py "Write a Python function that checks if a number is prime" --out result.md
+```
 
 ### Run tests
 
@@ -172,7 +216,8 @@ docker compose up
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/health` | Liveness check |
+| `GET` | `/` | Web UI |
+| `GET` | `/health` | Liveness check, shows the active LLM provider and model |
 | `GET` | `/health/db` | Verifies database connectivity |
 | `POST` | `/tasks` | Submits a request; agent pipeline runs in the background |
 | `GET` | `/tasks/{id}` | Fetches a task's current status/result |
@@ -186,26 +231,37 @@ curl -X POST http://127.0.0.1:8000/tasks \
   -d '{"prompt": "Write a Python function that checks if a number is prime"}'
 ```
 
-**Response fields include:** `status` (`pending` → `planning` → `researching` → `completed`/`failed`), `plan`, `research_notes`, `generated_code`, `review_notes`, `test_results`, `documentation`, and a combined `result` field.
+**Response fields include:** `status` (`pending` → `planning` → `researching` → `coding` → `reviewing` → `testing` → `documenting` → `completed`, or `failed`), `plan`, `research_notes`, `generated_code`, `review_notes`, `test_results`, `documentation`, and a combined `result` field. Each agent's field is saved as soon as that agent finishes, so you can poll a running task to watch it. If an agent fails, the task becomes `failed` with an `error_message`, and the outputs of the agents that already finished are kept.
 
 ---
 
 ## 🧪 Testing Strategy
 
-The test suite deliberately **mocks the database and LLM calls** rather than hitting real services:
+The test suite runs **fully offline**, in two layers:
+
+- **Unit tests** mock the database session and the LangGraph graph, to check how the service reacts to each agent update, to failures midway, and to missing output.
+- **End-to-end tests** run the real FastAPI app, the real LangGraph pipeline and a real SQLite database. Only the model is swapped for the offline fake provider.
+
+This keeps the suite:
 
 - Fast (runs in well under a second)
 - Free (no Groq API usage per test run)
 - Deterministic (no flaky network dependency)
 - CI-friendly (runs the same way locally and on GitHub Actions)
 
-Real end-to-end verification happens via manual testing against a live Supabase + Groq connection, and via the deployed Render instance.
+Output quality from the real model is checked by hand, against a live Groq key.
 
 ---
 
 ## 🖼️ Screenshots
 
-Wait coming soon
+| A run in progress | Finished run (dark mode) |
+|---|---|
+| ![Agents running one by one](docs/media/running.png) | ![Finished run in dark mode](docs/media/completed-dark.png) |
+
+<img src="docs/media/completed-mobile.png" alt="The web UI on a phone" width="300">
+
+These screenshots use the offline demo model, so the code shown is a placeholder.
 
 ---
 
