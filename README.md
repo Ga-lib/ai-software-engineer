@@ -74,7 +74,7 @@ graph TD
     L --> C
     E -.->|status + output after every agent| C
     A -->|GET /tasks/id - polled by the web UI| B
-    F & G & H & I & J & K -.->|Groq LLM API| M[[Groq / Llama 3.3 70B]]
+    F & G & H & I & J & K -.->|Groq LLM API| M[[Groq / GPT-OSS 120B]]
 ```
 
 ---
@@ -86,7 +86,7 @@ graph TD
 | **API Framework** | FastAPI (async) |
 | **Web UI** | Single HTML page with vanilla JS, served at `/` |
 | **Agent Orchestration** | LangGraph |
-| **LLM Provider** | Groq (Llama 3.3 70B), or an offline fake model for demos and tests |
+| **LLM Provider** | Groq (GPT-OSS 120B by default, any Groq model via `GROQ_MODEL`), or an offline fake model for demos and tests |
 | **Database** | PostgreSQL (Supabase-hosted) in production, SQLite locally and in tests |
 | **ORM / Migrations** | SQLAlchemy (async) + Alembic |
 | **Testing** | pytest, pytest-asyncio, httpx (unit tests + end-to-end tests on SQLite) |
@@ -181,7 +181,7 @@ Fill in `.env` with your Groq API key. Add your Supabase connection string to `D
 |---|---|---|
 | `LLM_PROVIDER` | `groq` | `groq` for real calls, `fake` for the offline demo model |
 | `GROQ_API_KEY` | – | Needed when `LLM_PROVIDER=groq` |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Any Groq chat model |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Any Groq chat model your account can use (see console.groq.com/docs/models) |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./ai_engineer.db` | Any SQLAlchemy async URL, e.g. `postgresql+asyncpg://...` |
 | `FAKE_LLM_DELAY` | `0.8` | Seconds per agent in fake mode, so the UI shows progress |
 | `RESEARCH_WEB_SEARCH` | `True` | Research agent searches Stack Overflow (skipped in fake mode) |

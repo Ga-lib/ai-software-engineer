@@ -17,11 +17,11 @@ class Settings(BaseSettings):
     debug: bool = False
 
     # LLM provider.
-    #   "groq" -- real Llama 3.3 70B calls through the Groq API (needs GROQ_API_KEY)
+    #   "groq" -- real model calls through the Groq API (needs GROQ_API_KEY)
     #   "fake" -- offline demo model: no API key, no network, deterministic output
     llm_provider: Literal["groq", "fake"] = "groq"
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
 
     # Seconds the fake model waits per call, so the UI can show each stage running.
     fake_llm_delay: float = 0.8
