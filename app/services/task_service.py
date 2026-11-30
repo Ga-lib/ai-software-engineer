@@ -16,6 +16,25 @@ from app.schemas.task import TaskCreate
 
 logger = logging.getLogger(__name__)
 
+# Output fields written by the agents, in pipeline order.
+AGENT_FIELDS = (
+    "plan",
+    "research_notes",
+    "generated_code",
+    "review_notes",
+    "test_results",
+    "documentation",
+)
+
+# After a graph node finishes, the task moves to the stage of the next agent.
+NEXT_STATUS = {
+    "planner": TaskStatus.RESEARCHING,
+    "research": TaskStatus.CODING,
+    "coding": TaskStatus.REVIEWING,
+    "reviewer": TaskStatus.TESTING,
+    "tester": TaskStatus.DOCUMENTING,
+}
+
 
 async def create_task(db: AsyncSession, task_in: TaskCreate) -> Task:
     """Creates a new task row from a validated request and persists it."""
@@ -41,9 +60,22 @@ async def list_tasks(db: AsyncSession, limit: int = 50) -> list[Task]:
     return list(result.scalars().all())
 
 
+def build_combined_result(task: Task) -> str:
+    """Joins every agent's output into one Markdown summary."""
+    return (
+        f"## Plan\n{task.plan or ''}\n\n"
+        f"## Research Notes\n{task.research_notes or ''}\n\n"
+        f"## Generated Code\n{task.generated_code or ''}\n\n"
+        f"## Review Notes\n{task.review_notes or ''}\n\n"
+        f"## Generated Tests\n{task.test_results or ''}\n\n"
+        f"## Documentation\n{task.documentation or ''}"
+    )
+
+
 async def run_agent_pipeline(task_id: uuid.UUID) -> None:
     """
-    Runs the full LangGraph agent pipeline for a given task, then persists the result.
+    Runs the full LangGraph agent pipeline for a given task, persisting progress
+    after every agent so clients polling GET /tasks/{id} can watch each stage.
 
     This function opens its OWN database session since it runs as a background task,
     after the original request's session has already closed.
@@ -73,25 +105,23 @@ async def run_agent_pipeline(task_id: uuid.UUID) -> None:
                 "error": "",
             }
 
-            final_state = await agent_graph.ainvoke(initial_state)
+            # stream_mode="updates" yields {node_name: {field: value}} after each node.
+            async for update in agent_graph.astream(initial_state, stream_mode="updates"):
+                for node_name, output in update.items():
+                    for field, value in (output or {}).items():
+                        if field in AGENT_FIELDS:
+                            setattr(task, field, value)
+                    if node_name in NEXT_STATUS:
+                        task.status = NEXT_STATUS[node_name]
+                    logger.info("Task %s: %s finished", task_id, node_name)
+                await db.commit()
 
-            # Structured, per-agent fields -- the primary way consumers should read results.
-            task.plan = final_state["plan"]
-            task.research_notes = final_state["research_notes"]
-            task.generated_code = final_state["generated_code"]
-            task.review_notes = final_state["review_notes"]
-            task.test_results = final_state["test_results"]
-            task.documentation = final_state["documentation"]
+            missing = [field for field in AGENT_FIELDS if not getattr(task, field)]
+            if missing:
+                raise RuntimeError(f"Pipeline finished without output for: {', '.join(missing)}")
 
             # Combined summary, kept for convenience/backward compatibility.
-            task.result = (
-                f"## Plan\n{final_state['plan']}\n\n"
-                f"## Research Notes\n{final_state['research_notes']}\n\n"
-                f"## Generated Code\n{final_state['generated_code']}\n\n"
-                f"## Review Notes\n{final_state['review_notes']}\n\n"
-                f"## Generated Tests\n{final_state['test_results']}\n\n"
-                f"## Documentation\n{final_state['documentation']}"
-            )
+            task.result = build_combined_result(task)
             task.status = TaskStatus.COMPLETED
             await db.commit()
             logger.info("Task %s completed", task_id)
@@ -99,5 +129,5 @@ async def run_agent_pipeline(task_id: uuid.UUID) -> None:
         except Exception as exc:  # noqa: BLE001 -- we want to catch any pipeline failure here
             logger.exception("Task %s failed during pipeline execution", task_id)
             task.status = TaskStatus.FAILED
-            task.error_message = str(exc)
+            task.error_message = str(exc) or exc.__class__.__name__
             await db.commit()

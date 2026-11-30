@@ -30,6 +30,11 @@ if config.config_file_name is not None:
 # target_metadata = mymodel.Base.metadata
 target_metadata = Base.metadata
 
+
+def _sync_url(url: str) -> str:
+    """Alembic runs synchronously, so drop the async driver from the app's URL."""
+    return url.replace("+asyncpg", "").replace("+aiosqlite", "")
+
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
@@ -49,7 +54,7 @@ def run_migrations_offline() -> None:
 
     """
     settings = get_settings()
-    url = settings.database_url.replace("+asyncpg", "")
+    url = _sync_url(settings.database_url)
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -70,7 +75,7 @@ def run_migrations_online() -> None:
     """
     settings = get_settings()
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = settings.database_url.replace("+asyncpg", "")
+    configuration["sqlalchemy.url"] = _sync_url(settings.database_url)
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",

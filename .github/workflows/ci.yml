@@ -26,9 +26,11 @@ jobs:
 
       - name: Run tests
         env:
-          APP_NAME: "Multi-Agent AI Software Engineer"
-          APP_VERSION: "0.1.0"
-          DEBUG: "True"
-          GROQ_API_KEY: "test-placeholder-key"
-          DATABASE_URL: "postgresql+asyncpg://postgres:postgres@localhost:5432/postgres"
+          LLM_PROVIDER: "fake"
         run: pytest -v
+      - name: Check database migrations
+        env:
+          DATABASE_URL: "sqlite+aiosqlite:///./ci_migrations.db"
+        run: |
+          alembic upgrade head
+          alembic downgrade base
