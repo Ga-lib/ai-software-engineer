@@ -76,6 +76,11 @@ async def test_web_ui_is_served(client):
     assert "AI Software Engineer" in response.text
 
 
+async def test_web_ui_answers_head_requests(client):
+    response = await client.head("/")
+    assert response.status_code == 200
+
+
 async def test_database_health_check(client):
     body = (await client.get("/health/db")).json()
     assert body == {"status": "ok", "database": "connected", "result": 1}
