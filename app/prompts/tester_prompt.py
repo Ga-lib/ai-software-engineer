@@ -16,9 +16,10 @@ Rules:
 - Use pytest conventions: functions named test_*, plain `assert` statements.
 - Cover the normal/expected case first, then edge cases (especially any the
   Reviewer Agent flagged, such as invalid input, empty input, negative numbers, etc.).
-- Assume the code under test will be imported from a module -- write a clear
-  `from module_under_test import ...` style import at the top, using a
-  reasonable placeholder module name if none is given.
+- The code under test is saved as `solution.py`. Import from it at the top,
+  e.g. `from solution import is_prime`. Never use any other module name.
+- Tests must be self-contained: no network access, no reading or writing files
+  outside a pytest `tmp_path`, and no third-party packages other than pytest.
 - Do NOT rewrite or modify the code under test itself.
 - Do NOT include lengthy explanations -- a short comment above each test is enough.
 - Output the tests inside a single Python code block (```python ... ```).

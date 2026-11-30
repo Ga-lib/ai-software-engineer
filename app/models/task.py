@@ -49,6 +49,7 @@ class Task(Base):
     generated_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     test_results: Mapped[str | None] = mapped_column(Text, nullable=True)
+    test_report: Mapped[str | None] = mapped_column(Text, nullable=True)
     documentation: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)

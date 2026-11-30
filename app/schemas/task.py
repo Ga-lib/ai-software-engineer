@@ -41,6 +41,7 @@ class TaskRead(BaseModel):
     generated_code: str | None
     review_notes: str | None
     test_results: str | None
+    test_report: str | None
     documentation: str | None
 
     error_message: str | None

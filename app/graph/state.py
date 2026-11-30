@@ -21,11 +21,10 @@ class AgentState(TypedDict):
     plan: str
     research_notes: str
 
-    # Populated by agents we haven't built yet — reserved now so the state
-    # shape is stable as we add nodes in later steps.
     generated_code: str
     review_notes: str
-    test_results: str
+    test_results: str  # the generated test code
+    test_report: str  # pass/fail output from running those tests (if enabled)
     documentation: str
 
     error: str

@@ -17,7 +17,10 @@ GRAPH_UPDATES = [
     {"research": {"research_notes": "No special considerations"}},
     {"coding": {"generated_code": "```python\ndef hello(): return 'hi'\n```"}},
     {"reviewer": {"review_notes": "Looks correct"}},
-    {"tester": {"test_results": "```python\ndef test_hello(): assert hello() == 'hi'\n```"}},
+    {"tester": {
+        "test_results": "```python\ndef test_hello(): assert hello() == 'hi'\n```",
+        "test_report": "**PASSED**: 1 passed in 0.01s",
+    }},
     {"documentation": {"documentation": "## hello()\nReturns a greeting."}},
 ]
 
@@ -69,6 +72,8 @@ async def test_run_agent_pipeline_marks_task_completed_on_success():
     assert fake_task.generated_code.startswith("```python")
     assert fake_task.documentation == "## hello()\nReturns a greeting."
     assert "## Review Notes\nLooks correct" in fake_task.result
+    assert fake_task.test_report == "**PASSED**: 1 passed in 0.01s"
+    assert "## Test Run\n**PASSED**" in fake_task.result
     assert fake_task.error_message is None
     # One commit to start, one per agent, one to finish.
     assert mock_session.commit.await_count == 1 + len(GRAPH_UPDATES) + 1

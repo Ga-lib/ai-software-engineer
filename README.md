@@ -21,7 +21,7 @@ User Prompt
 └──────┬──────┘
        ▼
 ┌─────────────┐
-│ Research    │  Gathers relevant technical context & best practices
+│ Research    │  Searches Stack Overflow, then notes context & pitfalls
 └──────┬──────┘
        ▼
 ┌─────────────┐
@@ -33,7 +33,7 @@ User Prompt
 └──────┬──────┘
        ▼
 ┌─────────────┐
-│ Tester      │  Writes pytest unit tests, informed by the review
+│ Tester      │  Writes pytest tests, then runs them (opt-in)
 └──────┬──────┘
        ▼
 ┌─────────────┐
@@ -42,6 +42,13 @@ User Prompt
        ▼
   Final Output
 ```
+
+### Agent tools
+
+- **Research → Stack Overflow search.** Before writing its notes, the Research agent looks up related questions with the free [Stack Exchange API](https://api.stackexchange.com/) (no key). The model gets them as context, and the questions found are listed under *Sources* in the notes, so every link is real. If the search fails, the agent carries on without it.
+- **Tester → runs the tests.** With `RUN_GENERATED_TESTS=true`, the generated code and tests are saved as `solution.py` and `test_solution.py` in a temporary folder and run with pytest in a separate process. The pass/fail report is stored in `test_report` and shown in the UI.
+
+> ⚠️ Running tests means running AI-written code on your server. It runs with a timeout, CPU, memory and file-size limits, and an environment without your secrets, but it is **not a full security sandbox** (it can still use the network and read files). It is off by default. Turn it on locally, or only where you trust who can submit requests.
 
 Each agent reads from and writes to a **shared state object**, so every agent has full context of everything that ran before it — not just the immediately preceding step.
 
@@ -129,6 +136,7 @@ source venv/bin/activate          # Windows: venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
 export LLM_PROVIDER=fake          # Windows: $env:LLM_PROVIDER="fake"
+export RUN_GENERATED_TESTS=true   # optional: also run the generated tests
 alembic upgrade head              # creates a local SQLite database (ai_engineer.db)
 uvicorn app.main:app --reload
 ```
@@ -174,6 +182,9 @@ Fill in `.env` with your Groq API key. Add your Supabase connection string to `D
 | `GROQ_MODEL` | `llama-3.3-70b-versatile` | Any Groq chat model |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./ai_engineer.db` | Any SQLAlchemy async URL, e.g. `postgresql+asyncpg://...` |
 | `FAKE_LLM_DELAY` | `0.8` | Seconds per agent in fake mode, so the UI shows progress |
+| `RESEARCH_WEB_SEARCH` | `True` | Research agent searches Stack Overflow (skipped in fake mode) |
+| `RUN_GENERATED_TESTS` | `False` | Tester agent runs the generated tests (see the warning above) |
+| `TEST_RUN_TIMEOUT` | `30` | Seconds before a test run is stopped |
 | `DEBUG` | `False` | Logs SQL and debug messages |
 
 ### Run database migrations
@@ -231,7 +242,7 @@ curl -X POST http://127.0.0.1:8000/tasks \
   -d '{"prompt": "Write a Python function that checks if a number is prime"}'
 ```
 
-**Response fields include:** `status` (`pending` → `planning` → `researching` → `coding` → `reviewing` → `testing` → `documenting` → `completed`, or `failed`), `plan`, `research_notes`, `generated_code`, `review_notes`, `test_results`, `documentation`, and a combined `result` field. Each agent's field is saved as soon as that agent finishes, so you can poll a running task to watch it. If an agent fails, the task becomes `failed` with an `error_message`, and the outputs of the agents that already finished are kept.
+**Response fields include:** `status` (`pending` → `planning` → `researching` → `coding` → `reviewing` → `testing` → `documenting` → `completed`, or `failed`), `plan`, `research_notes`, `generated_code`, `review_notes`, `test_results` (the test code), `test_report` (the test run result), `documentation`, and a combined `result` field. Each agent's field is saved as soon as that agent finishes, so you can poll a running task to watch it. If an agent fails, the task becomes `failed` with an `error_message`, and the outputs of the agents that already finished are kept.
 
 ---
 
@@ -240,6 +251,7 @@ curl -X POST http://127.0.0.1:8000/tasks \
 The test suite runs **fully offline**, in two layers:
 
 - **Unit tests** mock the database session and the LangGraph graph, to check how the service reacts to each agent update, to failures midway, and to missing output.
+- **Tool tests** run real pytest processes for the test runner (pass, fail, timeout, hidden secrets) and use a mocked HTTP transport for the Stack Overflow search.
 - **End-to-end tests** run the real FastAPI app, the real LangGraph pipeline and a real SQLite database. Only the model is swapped for the offline fake provider.
 
 This keeps the suite:

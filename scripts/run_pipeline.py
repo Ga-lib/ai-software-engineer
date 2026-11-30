@@ -42,6 +42,7 @@ async def main() -> int:
         "generated_code": "",
         "review_notes": "",
         "test_results": "",
+        "test_report": "",
         "documentation": "",
         "error": "",
     }
@@ -55,6 +56,9 @@ async def main() -> int:
                 elapsed = time.perf_counter() - started
                 print(f"\n=== {title}  ({elapsed:.1f}s) ===\n{output[field]}", flush=True)
                 sections.append(f"## {title}\n\n{output[field]}")
+                if output.get("test_report"):
+                    print(f"\n=== Test Run ===\n{output['test_report']}", flush=True)
+                    sections.append(f"## Test Run\n\n{output['test_report']}")
     except Exception as exc:  # noqa: BLE001 -- show a readable message instead of a traceback
         print(f"\nPipeline failed: {exc}", file=sys.stderr)
         return 1
