@@ -4,7 +4,9 @@ A production-grade multi-agent system where six specialized AI agents collaborat
 
 ![Web UI after a finished run](docs/media/completed.png)
 
-> **Try it in one minute, no API key needed:** run it locally in offline demo mode (see [Quick start](#-quick-start-offline-no-api-key)). The screenshots use that offline model; set a Groq key to get real code.
+> 🌐 **Live demo:** https://ai-software-engineer-le4i.onrender.com (free hosting: the first visit can take about a minute while the server wakes up)
+>
+> **Or run it locally in one minute, no API key needed:** use the offline demo mode (see [Quick start](#-quick-start-offline-no-api-key)). The screenshots use that offline model; the live demo uses the real Groq model.
 
 ---
 
