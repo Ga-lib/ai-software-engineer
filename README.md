@@ -6,7 +6,7 @@ A production-grade multi-agent system where six specialized AI agents collaborat
 
 > 🌐 **Live demo:** https://ai-software-engineer-le4i.onrender.com (free hosting: the first visit can take about a minute while the server wakes up)
 >
-> **Or run it locally in one minute, no API key needed:** use the offline demo mode (see [Quick start](#-quick-start-offline-no-api-key)). The screenshots use that offline model; the live demo uses the real Groq model.
+> **Or run it locally in one minute, no API key needed:** use the offline demo mode (see [Quick start](#-quick-start-offline-no-api-key)). The screenshots show a real run with GPT-OSS 120B on Groq.
 
 ---
 
@@ -275,7 +275,7 @@ Output quality from the real model is checked by hand, against a live Groq key.
 
 <img src="docs/media/completed-mobile.png" alt="The web UI on a phone" width="300">
 
-These screenshots use the offline demo model, so the code shown is a placeholder.
+These screenshots show a real run of the request *"Write a Python function that checks if a number is prime"* with GPT-OSS 120B on Groq. The live site keeps `RUN_GENERATED_TESTS` off, so the test run shown (7 passed) is the same code and tests run locally with it turned on.
 
 ---
 
