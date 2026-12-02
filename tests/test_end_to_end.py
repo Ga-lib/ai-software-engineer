@@ -30,6 +30,24 @@ async def test_task_runs_through_all_six_agents(client):
     assert [t["id"] for t in listed] == [task_id]
 
 
+async def test_generated_tests_are_run_when_enabled(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "run_generated_tests", True)
+
+    task_id = (await client.post("/tasks", json={"prompt": 'Echo a "quoted" value'})).json()["id"]
+    task = (await client.get(f"/tasks/{task_id}")).json()
+
+    assert task["status"] == "completed", task["error_message"]
+    assert task["test_report"].startswith("**PASSED**: 2 passed"), task["test_report"]
+    assert "## Test Run\n**PASSED**" in task["result"]
+
+
+async def test_generated_tests_are_not_run_by_default(client):
+    task_id = (await client.post("/tasks", json={"prompt": "Anything"})).json()["id"]
+    task = (await client.get(f"/tasks/{task_id}")).json()
+
+    assert task["test_report"].startswith("**NOT RUN**")
+
+
 async def test_missing_groq_key_fails_the_task_with_a_clear_message(client, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "llm_provider", "groq")
@@ -56,6 +74,11 @@ async def test_web_ui_is_served(client):
     response = await client.get("/")
     assert response.status_code == 200
     assert "AI Software Engineer" in response.text
+
+
+async def test_web_ui_answers_head_requests(client):
+    response = await client.head("/")
+    assert response.status_code == 200
 
 
 async def test_database_health_check(client):

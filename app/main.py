@@ -52,9 +52,9 @@ app = FastAPI(
 app.include_router(tasks.router)
 
 
-@app.get("/", include_in_schema=False)
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 async def web_ui() -> FileResponse:
-    """Serves the single-page web UI."""
+    """Serves the single-page web UI. HEAD is allowed for hosting health checks (e.g. Render)."""
     return FileResponse(STATIC_DIR / "index.html")
 
 

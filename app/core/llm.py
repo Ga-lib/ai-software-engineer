@@ -82,9 +82,11 @@ def _fake_research(request: str) -> str:
 
 
 def _fake_coding(request: str) -> str:
+    # Quotes and backslashes would break the docstring, so drop them.
+    summary = _short(request).replace('"', "").replace("\\", "")
     return (
         "```python\n"
-        f'"""[offline demo] Placeholder implementation for: {_short(request)}"""\n\n\n'
+        f'"""[offline demo] Placeholder implementation for: {summary}"""\n\n\n'
         "def solve(value):\n"
         '    """Returns the input unchanged. Replace with a real model for real code."""\n'
         "    if value is None:\n"
@@ -107,7 +109,7 @@ def _fake_tester(request: str) -> str:
     return (
         "```python\n"
         "import pytest\n\n"
-        "from module_under_test import solve\n\n\n"
+        "from solution import solve\n\n\n"
         "# Normal case\n"
         "def test_solve_returns_value():\n"
         "    assert solve(3) == 3\n\n\n"

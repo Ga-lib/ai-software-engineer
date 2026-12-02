@@ -26,6 +26,9 @@ AGENT_FIELDS = (
     "documentation",
 )
 
+# Saved when present, but not required: it is only filled when tests are run.
+OPTIONAL_FIELDS = ("test_report",)
+
 # After a graph node finishes, the task moves to the stage of the next agent.
 NEXT_STATUS = {
     "planner": TaskStatus.RESEARCHING,
@@ -68,6 +71,7 @@ def build_combined_result(task: Task) -> str:
         f"## Generated Code\n{task.generated_code or ''}\n\n"
         f"## Review Notes\n{task.review_notes or ''}\n\n"
         f"## Generated Tests\n{task.test_results or ''}\n\n"
+        f"## Test Run\n{task.test_report or 'Not run.'}\n\n"
         f"## Documentation\n{task.documentation or ''}"
     )
 
@@ -101,6 +105,7 @@ async def run_agent_pipeline(task_id: uuid.UUID) -> None:
                 "generated_code": "",
                 "review_notes": "",
                 "test_results": "",
+                "test_report": "",
                 "documentation": "",
                 "error": "",
             }
@@ -109,7 +114,7 @@ async def run_agent_pipeline(task_id: uuid.UUID) -> None:
             async for update in agent_graph.astream(initial_state, stream_mode="updates"):
                 for node_name, output in update.items():
                     for field, value in (output or {}).items():
-                        if field in AGENT_FIELDS:
+                        if field in AGENT_FIELDS or field in OPTIONAL_FIELDS:
                             setattr(task, field, value)
                     if node_name in NEXT_STATUS:
                         task.status = NEXT_STATUS[node_name]

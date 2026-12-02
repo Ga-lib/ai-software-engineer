@@ -69,6 +69,7 @@
   .task:hover { background: var(--chip); }
   .task .p { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
   .task .s { font-size: 12px; color: var(--muted); }
+  .pass { color: var(--ok); font-weight: 600; } .fail { color: var(--bad); font-weight: 600; }
   .s.completed { color: var(--ok); } .s.failed { color: var(--bad); }
 </style>
 </head>
@@ -112,7 +113,7 @@ const STAGES = [
   { key: "research_notes", name: "Research", what: "Gathers context and pitfalls", status: "researching" },
   { key: "generated_code", name: "Coding", what: "Writes the Python code", status: "coding" },
   { key: "review_notes", name: "Reviewer", what: "Looks for bugs and edge cases", status: "reviewing" },
-  { key: "test_results", name: "Tester", what: "Writes pytest tests", status: "testing" },
+  { key: "test_results", name: "Tester", what: "Writes and runs pytest tests", status: "testing" },
   { key: "documentation", name: "Documentation", what: "Writes usage docs", status: "documenting" },
 ];
 const $ = (id) => document.getElementById(id);
@@ -152,6 +153,14 @@ function stageState(task, i) {
   return task.status === stage.status ? "running" : "waiting";
 }
 
+// Shows the test-run outcome (PASSED, FAILED, ...) next to the Tester stage.
+function testBadge(report) {
+  const m = (report || "").match(/^\*\*([A-Z_ ]+)\*\*/);
+  if (!m || m[1] === "NOT RUN") return "";
+  const cls = m[1] === "PASSED" ? "pass" : "fail";
+  return ` · <span class="${cls}">tests ${m[1].toLowerCase().replace("_", " ")}</span>`;
+}
+
 const LABELS = { done: "Done", running: "Running…", waiting: "Waiting", failed: "Failed" };
 
 function renderTask(task) {
@@ -159,12 +168,15 @@ function renderTask(task) {
   const open = new Set([...list.querySelectorAll("details[open]")].map((d) => d.dataset.key));
   list.innerHTML = STAGES.map((stage, i) => {
     const state = stageState(task, i);
-    const body = task[stage.key] ? renderOutput(task[stage.key]) : "";
+    let body = task[stage.key] ? renderOutput(task[stage.key]) : "";
+    if (stage.key === "test_results" && task.test_report) {
+      body += `<h3>Test run</h3>${renderOutput(task.test_report)}`;
+    }
     const isOpen = open.has(stage.key) || (state === "done" && i === STAGES.length - 1);
     return `<li><details class="stage" data-key="${stage.key}" data-state="${state}" ${isOpen ? "open" : ""}>
       <summary><span class="dot" aria-hidden="true"></span>
         <span><span class="name">${stage.name}</span><br><span class="what">${stage.what}</span></span>
-        <span class="state">${LABELS[state]}</span></summary>
+        <span class="state">${LABELS[state]}${stage.key === "test_results" ? testBadge(task.test_report) : ""}</span></summary>
       ${body ? `<div class="out">${body}</div>` : ""}
     </details></li>`;
   }).join("");
