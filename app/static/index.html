@@ -62,6 +62,13 @@
     background: var(--panel); color: var(--muted); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
   .out h3 { font-size: 15px; margin: 4px 0 8px; }
   .out p code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .out ul, .out ol { margin: 0 0 10px; padding-left: 22px; }
+  .out li { margin: 2px 0; }
+  .out .table { overflow-x: auto; margin: 0 0 10px; }
+  .out table { border-collapse: collapse; font-size: 14px; }
+  .out th, .out td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
+  .out th { background: var(--code-bg); white-space: nowrap; }
+  .out .table { overflow-wrap: normal; }
   .empty { color: var(--muted); margin: 0; }
   .tasks { list-style: none; margin: 0; padding: 0; }
   .task { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--text);
@@ -124,13 +131,45 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-// Minimal, safe Markdown for prose: headings, **bold** and `code` (text is escaped first).
-function inlineMarkdown(block) {
-  const html = escapeHtml(block)
+// Minimal, safe Markdown for prose: headings, bullet and numbered lists, tables,
+// **bold** and `code`. Text is always escaped before any tag is added.
+function inline(text) {
+  return escapeHtml(text)
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/`([^`]+)`/g, "<code>$1</code>");
-  const heading = html.match(/^#{1,6} (.*)$/);
-  return heading && !html.includes("\n") ? `<h3>${heading[1]}</h3>` : `<p>${html}</p>`;
+}
+
+function tableHtml(rows) {
+  const cells = (row) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+  const body = rows.filter((row) => !/^\s*\|?\s*:?-{2,}/.test(row));
+  const [head, ...rest] = body;
+  return `<div class="table"><table><thead><tr>${cells(head).map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead>` +
+    `<tbody>${rest.map((r) => `<tr>${cells(r).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+function inlineMarkdown(block) {
+  const out = [];
+  let group = null; // { kind: "ul" | "ol" | "table" | "p", lines: [] }
+  const flush = () => {
+    if (!group) return;
+    if (group.kind === "table") out.push(tableHtml(group.lines));
+    else if (group.kind === "p") out.push(`<p>${group.lines.map(inline).join("<br>")}</p>`);
+    else out.push(`<${group.kind}>${group.lines.map((l) => `<li>${inline(l)}</li>`).join("")}</${group.kind}>`);
+    group = null;
+  };
+  for (const line of block.split("\n")) {
+    const heading = line.match(/^#{1,6}\s+(.*)$/);
+    const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    const isTable = /^\s*\|.*\|\s*$/.test(line);
+    if (heading) { flush(); out.push(`<h3>${inline(heading[1])}</h3>`); continue; }
+    const kind = isTable ? "table" : bullet ? "ul" : numbered ? "ol" : "p";
+    const text = bullet ? bullet[1] : numbered ? numbered[1] : line;
+    if (!group || group.kind !== kind) { flush(); group = { kind, lines: [] }; }
+    group.lines.push(text);
+  }
+  flush();
+  return out.join("");
 }
 
 // Turns agent output into paragraphs and code blocks (```lang ... ```).
